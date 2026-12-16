@@ -8,3 +8,5 @@ cert/
 .DS_Store
 Thumbs.db
 .vscode/
+# Installed BSL dependencies
+lib/
