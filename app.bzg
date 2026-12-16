@@ -1,8 +1,28 @@
 include("lib/http.bzg");
 
 var server = http(443);
-var peer1 = -1;
-var peer2 = -1;
+var participants = [-1, -1, -1, -1, -1];
+
+function findParticipant(id) {
+    var i;
+    for (i = 0; i < 5; i++) {
+        if (participants[i] == id) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+function addParticipant(id) {
+    var i;
+    for (i = 0; i < 5; i++) {
+        if (participants[i] == -1) {
+            participants[i] = id;
+            return i;
+        }
+    }
+    return -1;
+}
 
 server.get = function (path, request) {
     if (path == "/") {
@@ -14,43 +34,137 @@ server.get = function (path, request) {
 };
 
 server.onConnect = function (clientId, path) {
+    print("Client connected: " + clientId);
+
     if (path != "/signal") {
-        server.send(clientId, "invalid-path");
-    } else if (peer1 == -1) {
-        peer1 = clientId;
-        if (peer2 == -1) {
-            server.send(peer1, "waiting");
-        } else {
-            server.send(peer1, "ready");
-            server.send(peer2, "offer");
-        }
-    } else if (peer2 == -1) {
-        peer2 = clientId;
-        server.send(peer2, "ready");
-        server.send(peer1, "offer");
-    } else {
-        server.send(clientId, "full");
+        server.send(clientId, stringifyJSON({
+            action: "invalid-path"
+        }));
+        return;
     }
+
+    var slot = addParticipant(clientId);
+
+    if (slot == -1) {
+        server.send(clientId, stringifyJSON({
+            action: "full"
+        }));
+        return;
+    }
+
+    var roster = [];
+    var i;
+
+    for (i = 0; i < 5; i++) {
+        if (participants[i] != -1 && participants[i] != clientId) {
+            roster[sizeof(roster)] = participants[i];
+        }
+    }
+
+    server.send(clientId, stringifyJSON({
+        action: "roster",
+        participants: roster
+    }));
 };
 
 server.onData = function (message, clientId) {
-    if (clientId == peer1 && peer2 != -1) {
-        server.send(peer2, message);
-    } else if (clientId == peer2 && peer1 != -1) {
-        server.send(peer1, message);
+    var packet = parseJSON(message);
+    var senderSlot = findParticipant(clientId);
+
+    // Register or re-register a participant
+    if (packet.action == "join") {
+        if (senderSlot == -1) {
+            senderSlot = addParticipant(clientId);
+        }
+
+        if (senderSlot == -1) {
+            server.send(clientId, stringifyJSON({
+                action: "full"
+            }));
+            return;
+        }
+
+        var roster = [];
+        var i;
+
+        for (i = 0; i < 5; i++) {
+            if (participants[i] != -1 && participants[i] != clientId) {
+                roster[sizeof(roster)] = participants[i];
+            }
+        }
+
+        server.send(clientId, stringifyJSON({
+    action: "roster",
+    participants: roster
+}));
+
+// Notify existing participants
+var notice = stringifyJSON({
+    action: "participant-joined",
+    id: clientId
+});
+
+for (i = 0; i < 5; i++) {
+    if (participants[i] != -1 && participants[i] != clientId) {
+        server.send(participants[i], notice);
+    }
+}
+
+return;
+    }
+
+    if (senderSlot == -1) {
+        return;
+    }
+
+    // Participant voluntarily leaves
+    if (packet.action == "leave") {
+        var notice = stringifyJSON({
+            action: "participant-left",
+            id: clientId
+        });
+
+        var i;
+
+        for (i = 0; i < 5; i++) {
+            if (participants[i] != -1 && participants[i] != clientId) {
+                server.send(participants[i], notice);
+            }
+        }
+
+        print("Participant left the call: " + clientId);
+        participants[senderSlot] = -1;
+        return;
+    }
+
+    // Forward signaling messages
+    var targetSlot = findParticipant(packet.target);
+
+    if (targetSlot != -1) {
+        packet.sender = clientId;
+        server.send(packet.target, stringifyJSON(packet));
     }
 };
 
 server.onDisconnect = function (clientId) {
-    if (clientId == peer1) {
-        peer1 = -1;
-        if (peer2 != -1) {
-            server.send(peer2, "peer-left");
-        }
-    } else if (clientId == peer2) {
-        peer2 = -1;
-        if (peer1 != -1) {
-            server.send(peer1, "peer-left");
+    var slot = findParticipant(clientId);
+
+    if (slot == -1) {
+        return;
+    }
+
+    participants[slot] = -1;
+
+    var notice = stringifyJSON({
+        action: "participant-left",
+        id: clientId
+    });
+
+    var i;
+
+    for (i = 0; i < 5; i++) {
+        if (participants[i] != -1) {
+            server.send(participants[i], notice);
         }
     }
 };
@@ -58,6 +172,6 @@ server.onDisconnect = function (clientId) {
 if (server.enableTLS("cert/cert.pem", "cert/key.pem") == -1) {
     print("TLS setup failed; the WebRTC server was not started.");
 } else {
-    print("WebRTC example listening on https://localhost");
+    print("Five-participant WebRTC server listening on https://localhost");
     server.run();
 }

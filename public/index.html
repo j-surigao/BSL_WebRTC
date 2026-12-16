@@ -3,190 +3,948 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WebRTC video call</title>
+  <title>SqC | SquadChat</title>
+
   <style>
-    :root { font-family: system-ui, sans-serif; color: #172033; background: #f2f5fa; }
-    body { max-width: 70rem; margin: auto; padding: 1.5rem; }
-    h1 { margin-bottom: .3rem; }
-    p { color: #526179; }
-    .videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
-    figure { margin: 0; background: #172033; border-radius: .75rem; overflow: hidden; }
-    video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #111827; }
-    figcaption { color: white; padding: .7rem 1rem; }
-    .controls { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
-    button { padding: .75rem 1.2rem; border: 0; border-radius: .5rem; font: inherit; font-weight: 600; cursor: pointer; }
-    #join { background: #1d4ed8; color: white; }
-    #leave { background: #dbe3ee; color: #172033; }
-    button:disabled { opacity: .5; cursor: default; }
-    #status { min-height: 1.5em; }
+    :root {
+      --background: #17151E;
+      --surface: #25212F;
+      --surface-light: #393245;
+      --sage: #BAD8B6;
+      --cream: #F9F6E6;
+      --mint: #E1EACD;
+      --lilac: #8D77AB;
+      --muted: #B9AEC9;
+      --danger: #A44F60;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--background);
+      color: var(--cream);
+      font-family: system-ui, sans-serif;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 0;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* HEADER */
+
+    .topbar {
+      height: 72px;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #393245;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+      background: var(--lilac);
+      color: var(--cream);
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .brand-name {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .brand-subtitle {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .participant-count {
+      color: var(--mint);
+      font-size: 13px;
+    }
+
+    .icon-button {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--surface-light);
+      color: var(--cream);
+    }
+
+    /* MEETING AREA */
+
+    .meeting {
+      width: min(1200px, 100%);
+      margin: auto;
+      padding: 2rem;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .room-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .room-heading h1 {
+      margin: 0;
+      font-size: 22px;
+    }
+
+    .room-status {
+      color: var(--sage);
+      font-size: 13px;
+    }
+
+    /* MAIN VIDEO */
+
+    .main-video {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 560px;
+      background: var(--surface);
+      border-radius: 18px;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+
+    .main-video video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      background: #302A3A;
+    }
+
+    .main-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .avatar {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--lilac);
+      color: var(--cream);
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .main-name {
+      font-weight: 600;
+    }
+
+    
+/* PARTICIPANTS */
+
+.participants {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.participant {
+  min-width: 0;
+  aspect-ratio: 16 / 10;
+  position: relative;
+  border: 1px solid #51445F;
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.participant.selected {
+  border: 2px solid var(--lilac);
+}
+
+.participant video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+}
+
+.participant-name {
+  position: absolute;
+  left: 9px;
+  bottom: 8px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #17151EAA;
+  font-size: 12px;
+  z-index: 2;
+}
+
+.participant-placeholder {
+  color: var(--muted);
+  font-size: 13px;
+  position: relative;
+  z-index: 2;
+}
+
+    /* CALL CONTROLS */
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 0;
+    }
+
+    .control-button {
+      min-width: 50px;
+      height: 50px;
+      padding: 0 18px;
+      border-radius: 28px;
+      background: var(--surface-light);
+      color: var(--cream);
+      font-weight: 600;
+    }
+
+    .control-button.primary {
+      background: var(--lilac);
+    }
+
+    .control-button.leave {
+      background: var(--danger);
+    }
+
+    .control-button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    /* STATUS */
+
+    #status {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      min-height: 20px;
+    }
+
+    /* SIDEBAR */
+
+    .sidebar {
+      position: fixed;
+      z-index: 5;
+      top: 0;
+      right: 0;
+      width: 320px;
+      height: 100vh;
+      padding: 24px;
+      background: var(--surface);
+      border-left: 1px solid #51445F;
+      transform: translateX(100%);
+      transition: transform .25s ease;
+    }
+
+    .sidebar.open {
+      transform: translateX(0);
+    }
+
+    .sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 650px) {
+      .topbar {
+        padding: 0 1rem;
+      }
+
+      .meeting {
+        padding: 1rem;
+      }
+
+      .participants {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .control-button {
+        padding: 0 12px;
+      }
+
+      .sidebar {
+        width: min(320px, 85vw);
+      }
+    }
   </style>
 </head>
+
 <body>
-  <h1>Video call</h1>
-  <p>Two people can join this call. Allow camera and microphone access when prompted.</p>
-  <div class="videos">
-    <figure><video id="local" autoplay muted playsinline></video><figcaption>You</figcaption></figure>
-    <figure><video id="remote" autoplay playsinline></video><figcaption>Other participant</figcaption></figure>
+  <div class="app">
+
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">SqC</div>
+        <div>
+          <div class="brand-name">SquadChat</div>
+          <div class="brand-subtitle">Your squad, one call away.</div>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <span class="participant-count">0 / 5 participants</span>
+        <button class="icon-button" id="sidebarToggle" type="button" aria-label="Open sidebar">☰</button>
+      </div>
+    </header>
+
+    <main class="meeting">
+
+      <div class="room-heading">
+        <h1>Meeting Room</h1>
+        <span class="room-status">● Ready</span>
+      </div>
+
+      
+<section class="main-video">
+  <video id="spotlightVideo" autoplay playsinline hidden></video>
+
+  <div class="main-placeholder">
+    <div class="avatar">?</div>
+    <span class="main-name">No participant selected</span>
   </div>
-  <div class="controls">
-    <button id="join" type="button">Join call</button>
-    <button id="leave" type="button" disabled>Leave call</button>
+</section>
+
+<section class="participants">
+  <div class="participant selected" data-id="local">
+    <video class="participant-video" id="video-local" autoplay playsinline muted hidden></video>
+    <span class="participant-placeholder">You</span>
+    <span class="participant-name">You</span>
   </div>
-  <p id="status" role="status">Ready to join.</p>
-  <script>
-    const join = document.getElementById("join");
-    const leave = document.getElementById("leave");
-    const status = document.getElementById("status");
-    const localVideo = document.getElementById("local");
-    const remoteVideo = document.getElementById("remote");
-    const iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
 
-    let stream = null;
-    let socket = null;
-    let peer = null;
-    let candidates = [];
-    let messages = Promise.resolve();
-    let generation = 0;
+  <div class="participant" data-id="participant-2">
+    <video class="participant-video" id="video-participant-2" autoplay playsinline hidden></video>
+    <span class="participant-placeholder">Waiting...</span>
+    <span class="participant-name">Participant 2</span>
+  </div>
 
-    function setStatus(message) { status.textContent = message; }
+  <div class="participant" data-id="participant-3">
+    <video class="participant-video" id="video-participant-3" autoplay playsinline hidden></video>
+    <span class="participant-placeholder">Waiting...</span>
+    <span class="participant-name">Participant 3</span>
+  </div>
 
-    function closePeer() {
-      if (peer) peer.close();
-      peer = null;
-      candidates = [];
-      remoteVideo.srcObject = null;
+  <div class="participant" data-id="participant-4">
+    <video class="participant-video" id="video-participant-4" autoplay playsinline hidden></video>
+    <span class="participant-placeholder">Waiting...</span>
+    <span class="participant-name">Participant 4</span>
+  </div>
+
+  <div class="participant" data-id="participant-5">
+    <video class="participant-video" id="video-participant-5" autoplay playsinline hidden></video>
+    <span class="participant-placeholder">Waiting...</span>
+    <span class="participant-name">Participant 5</span>
+  </div>
+</section>
+
+      <section class="controls">
+        <button class="control-button primary" id="join" type="button">Join call</button>
+        <button class="control-button" id="leave" type="button" disabled>Leave</button>
+      </section>
+
+      <p id="status" role="status">Ready to join.</p>
+
+    </main>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <h2>Room panel</h2>
+        <button class="icon-button" id="sidebarClose" type="button" aria-label="Close sidebar">✕</button>
+      </div>
+
+      <h3>Participants</h3>
+      <p class="brand-subtitle">Your squad members will appear here.</p>
+
+      <hr>
+
+      <h3>Chat</h3>
+      <p class="brand-subtitle">Room chat will be available here.</p>
+    </aside>
+
+  </div>
+<script>
+// SIDEBAR
+const sidebar = document.getElementById("sidebar");
+const sidebarToggle = document.getElementById("sidebarToggle");
+const sidebarClose = document.getElementById("sidebarClose");
+
+sidebarToggle.addEventListener("click", () => {
+  sidebar.classList.add("open");
+});
+
+sidebarClose.addEventListener("click", () => {
+  sidebar.classList.remove("open");
+});
+
+// SHARED ELEMENTS AND VARIABLES
+
+const participants = document.querySelectorAll(".participant");
+const mainPlaceholder = document.querySelector(".main-placeholder");
+
+const spotlightVideo = document.getElementById("spotlightVideo");
+const localTileVideo = document.getElementById("video-local");
+
+const localParticipant = document.querySelector('[data-id="local"]');
+const localPlaceholder = localParticipant.querySelector(".participant-placeholder");
+
+const joinButton = document.getElementById("join");
+const leaveButton = document.getElementById("leave");
+const statusText = document.getElementById("status");
+
+const participantCount = document.querySelector(".participant-count");
+
+let localStream = null;
+let roomFull = false;
+
+const knownParticipants = new Set();
+const peerConnections = new Map();
+const remoteTileMap = new Map();
+const pendingIceCandidates = new Map();
+const pendingOffers = new Map();
+const outgoingOffers = new Set();
+
+// WEBRTC CONFIGURATION
+
+const rtcConfiguration = {
+  iceServers: [
+    {
+      urls: "stun:stun.l.google.com:19302"
+    }
+  ]
+};
+
+// REMOTE PARTICIPANT TILE MANAGEMENT
+
+function getRemoteTile(remoteId) {
+  if (remoteTileMap.has(remoteId)) {
+    return remoteTileMap.get(remoteId);
+  }
+
+  const availableTile = [...participants].find(tile =>
+    tile.dataset.id !== "local" && !tile.dataset.remoteId
+  );
+
+  if (!availableTile) {
+    console.warn("No available participant tile for:", remoteId);
+    return null;
+  }
+
+  availableTile.dataset.remoteId = remoteId;
+
+  availableTile.querySelector(".participant-name").textContent =
+    "Participant " + remoteId;
+
+  remoteTileMap.set(remoteId, availableTile);
+
+  return availableTile;
+}
+
+function updateParticipantCount() {
+  const count = localStream ? 1 + knownParticipants.size : knownParticipants.size;
+
+  participantCount.textContent = count + " / 5 participants";
+}
+
+function resetRemoteTile(remoteId) {
+  const tile = remoteTileMap.get(remoteId);
+
+  if (!tile) return;
+
+  const video = tile.querySelector("video");
+  const placeholder = tile.querySelector(".participant-placeholder");
+
+  video.srcObject = null;
+  video.hidden = true;
+
+  if (placeholder) {
+    placeholder.style.display = "";
+  }
+
+  tile.querySelector(".participant-name").textContent = "Waiting...";
+
+  tile.removeAttribute("data-remote-id");
+
+  remoteTileMap.delete(remoteId);
+}
+
+// CREATE PEER CONNECTION
+
+function createPeerConnection(remoteId) {
+  if (peerConnections.has(remoteId)) {
+    return peerConnections.get(remoteId);
+  }
+
+  const peerConnection = new RTCPeerConnection(rtcConfiguration);
+
+  // Add local camera and microphone
+  if (localStream) {
+    localStream.getTracks().forEach(track => {
+      peerConnection.addTrack(track, localStream);
+    });
+  }
+
+  // Send ICE candidates
+  peerConnection.onicecandidate = event => {
+    if (event.candidate && signalingSocket.readyState === WebSocket.OPEN) {
+      signalingSocket.send(JSON.stringify({
+        action: "ice-candidate",
+        target: remoteId,
+        candidate: event.candidate
+      }));
+    }
+  };
+
+  // Receive remote media
+  peerConnection.ontrack = event => {
+    console.log("Remote media received from:", remoteId);
+
+    const remoteTile = getRemoteTile(remoteId);
+
+    if (!remoteTile) return;
+
+    const remoteVideo = remoteTile.querySelector("video");
+    const remotePlaceholder = remoteTile.querySelector(".participant-placeholder");
+
+    remoteVideo.srcObject = event.streams[0];
+    remoteVideo.hidden = false;
+    remoteVideo.muted = true;
+
+    if (remotePlaceholder) {
+      remotePlaceholder.style.display = "none";
+    }
+  };
+
+  peerConnection.onconnectionstatechange = () => {
+    console.log(
+      "Connection state with",
+      remoteId,
+      ":",
+      peerConnection.connectionState
+    );
+
+    if (peerConnection.connectionState === "failed") {
+      statusText.textContent = "Connection failed with participant " + remoteId;
+    }
+  };
+
+  peerConnections.set(remoteId, peerConnection);
+
+  return peerConnection;
+}
+
+// ICE CANDIDATE MANAGEMENT
+
+async function applyPendingIceCandidates(remoteId, peerConnection) {
+  const pending = pendingIceCandidates.get(remoteId) || [];
+
+  for (const candidate of pending) {
+    await peerConnection.addIceCandidate(
+      new RTCIceCandidate(candidate)
+    );
+  }
+
+  pendingIceCandidates.delete(remoteId);
+}
+
+async function handleIceCandidate(remoteId, candidate) {
+  const peerConnection = peerConnections.get(remoteId);
+
+  if (!peerConnection || !peerConnection.remoteDescription) {
+    if (!pendingIceCandidates.has(remoteId)) {
+      pendingIceCandidates.set(remoteId, []);
     }
 
-    function cleanup(message) {
-      generation++;
-      if (socket) {
-        socket.onclose = null;
-        socket.close();
+    pendingIceCandidates.get(remoteId).push(candidate);
+    return;
+  }
+
+  await peerConnection.addIceCandidate(
+    new RTCIceCandidate(candidate)
+  );
+
+  console.log("ICE candidate added from:", remoteId);
+}
+ 
+// OFFER AND ANSWER HANDLING
+ 
+async function makeOffer(remoteId) {
+  if (!localStream || outgoingOffers.has(remoteId)) return;
+
+  const peerConnection = createPeerConnection(remoteId);
+
+  outgoingOffers.add(remoteId);
+
+  const offer = await peerConnection.createOffer();
+
+  await peerConnection.setLocalDescription(offer);
+
+  signalingSocket.send(JSON.stringify({
+    action: "offer",
+    target: remoteId,
+    sdp: peerConnection.localDescription
+  }));
+
+  console.log("Offer sent to:", remoteId);
+}
+
+async function handleOffer(remoteId, sdp) {
+  if (!localStream) {
+    pendingOffers.set(remoteId, sdp);
+
+    console.log("Offer queued until local media is ready:", remoteId);
+    return;
+  }
+
+  const peerConnection = createPeerConnection(remoteId);
+
+  await peerConnection.setRemoteDescription(
+    new RTCSessionDescription(sdp)
+  );
+
+  await applyPendingIceCandidates(remoteId, peerConnection);
+
+  const answer = await peerConnection.createAnswer();
+
+  await peerConnection.setLocalDescription(answer);
+
+  signalingSocket.send(JSON.stringify({
+    action: "answer",
+    target: remoteId,
+    sdp: peerConnection.localDescription
+  }));
+
+  console.log("Answer sent to:", remoteId);
+}
+
+async function handleAnswer(remoteId, sdp) {
+  const peerConnection = peerConnections.get(remoteId);
+
+  if (!peerConnection) {
+    console.warn("No peer connection for:", remoteId);
+    return;
+  }
+
+  await peerConnection.setRemoteDescription(
+    new RTCSessionDescription(sdp)
+  );
+
+  await applyPendingIceCandidates(remoteId, peerConnection);
+
+  console.log("Answer received from:", remoteId);
+}
+
+// START CONNECTIONS WITH EXISTING PARTICIPANTS
+ 
+async function connectToKnownParticipants() {
+  if (!localStream || signalingSocket.readyState !== WebSocket.OPEN) {
+    return;
+  }
+
+  for (const remoteId of knownParticipants) {
+    await makeOffer(remoteId);
+  }
+
+  // Process offers received before joining
+  for (const [remoteId, sdp] of pendingOffers) {
+    pendingOffers.delete(remoteId);
+    await handleOffer(remoteId, sdp);
+  }
+}
+
+// WEBSOCKET SIGNALING
+ 
+const signalingSocket = new WebSocket(
+  "wss://" + location.host + "/signal"
+);
+
+signalingSocket.addEventListener("open", () => {
+  console.log("Connected to SqC signaling server.");
+
+  statusText.textContent = "Connected to signaling server.";
+
+  if (localStream) {
+    connectToKnownParticipants();
+  }
+});
+
+signalingSocket.addEventListener("message", async event => {
+  try {
+    const message = JSON.parse(event.data);
+
+    console.log("Signaling message received:", message);
+
+    if (message.action === "roster") {
+      knownParticipants.clear();
+
+      message.participants.forEach(id => {
+        knownParticipants.add(id);
+      });
+
+      updateParticipantCount();
+
+      console.log("Existing participants:", [...knownParticipants]);
+
+      if (localStream) {
+        await connectToKnownParticipants();
       }
-      socket = null;
-      closePeer();
-      if (stream) stream.getTracks().forEach(track => track.stop());
-      stream = null;
-      localVideo.srcObject = null;
-      join.disabled = false;
-      leave.disabled = true;
-      setStatus(message);
     }
 
-    function send(data) {
-      if (!socket || socket.readyState !== WebSocket.OPEN) {
-        throw new Error("Signaling connection is not open.");
-      }
-      socket.send(JSON.stringify(data));
+    if (message.action === "offer") {
+      await handleOffer(message.sender, message.sdp);
     }
 
-    function createPeer() {
-      closePeer();
-      const current = new RTCPeerConnection({ iceServers });
-      peer = current;
-      stream.getTracks().forEach(track => current.addTrack(track, stream));
-      current.onicecandidate = event => {
-        if (peer === current && event.candidate && socket && socket.readyState === WebSocket.OPEN) {
-          send({ type: "candidate", candidate: event.candidate });
-        }
-      };
-      current.ontrack = event => {
-        if (peer === current && event.streams[0]) remoteVideo.srcObject = event.streams[0];
-      };
-      current.onconnectionstatechange = () => {
-        if (peer !== current) return;
-        if (current.connectionState === "connected") setStatus("Connected.");
-        if (current.connectionState === "failed") setStatus("Connection failed. Leave and try again; a TURN server may be required.");
-        if (current.connectionState === "disconnected") setStatus("Connection interrupted.");
-      };
-      return current;
+    if (message.action === "answer") {
+      await handleAnswer(message.sender, message.sdp);
     }
 
-    async function handleMessage(text, myGeneration) {
-      if (myGeneration !== generation) return;
-      if (text === "waiting") {
-        setStatus("Waiting for another participant...");
-        return;
-      }
-      if (text === "ready") {
-        setStatus("Participant joined. Connecting...");
-        return;
-      }
-      if (text === "full" || text === "invalid-path") {
-        cleanup(text === "full" ? "The call already has two participants." : "Invalid signaling endpoint.");
-        return;
-      }
-      if (text === "peer-left") {
-        closePeer();
-        setStatus("Participant left. Waiting for someone to join...");
-        return;
-      }
-      if (text === "offer") {
-        const current = createPeer();
-        setStatus("Participant joined. Connecting...");
-        const offer = await current.createOffer();
-        if (myGeneration !== generation || peer !== current) return;
-        await current.setLocalDescription(offer);
-        if (myGeneration === generation && peer === current) send({ type: "offer", description: current.localDescription });
-        return;
-      }
-      const message = JSON.parse(text);
-      if (message.type === "offer") {
-        const pending = candidates;
-        const current = createPeer();
-        candidates = pending;
-        await current.setRemoteDescription(message.description);
-        if (myGeneration !== generation || peer !== current) return;
-        for (const candidate of candidates) await current.addIceCandidate(candidate);
-        candidates = [];
-        const answer = await current.createAnswer();
-        await current.setLocalDescription(answer);
-        if (myGeneration === generation && peer === current) send({ type: "answer", description: current.localDescription });
-      } else if (message.type === "answer" && peer) {
-        const current = peer;
-        await current.setRemoteDescription(message.description);
-        if (myGeneration !== generation || peer !== current) return;
-        for (const candidate of candidates) await current.addIceCandidate(candidate);
-        candidates = [];
-      } else if (message.type === "candidate") {
-        if (peer && peer.remoteDescription) await peer.addIceCandidate(message.candidate);
-        else candidates.push(message.candidate);
-      }
+    if (message.action === "ice-candidate") {
+      await handleIceCandidate(message.sender, message.candidate);
     }
 
-    join.addEventListener("click", async () => {
-      join.disabled = true;
-      leave.disabled = false;
-      const myGeneration = ++generation;
-      setStatus("Requesting camera and microphone...");
-      try {
-        const acquired = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-        if (myGeneration !== generation) {
-          acquired.getTracks().forEach(track => track.stop());
-          return;
-        }
-        stream = acquired;
-        localVideo.srcObject = stream;
-        socket = new WebSocket(`${location.protocol === "https:" ? "wss:" : "ws:"}//${location.host}/signal`);
-        socket.onopen = () => setStatus("Connected to signaling server...");
-        socket.onmessage = event => {
-          messages = messages.then(() => handleMessage(event.data, myGeneration)).catch(error => {
-            console.error("WebRTC signaling error:", error);
-            if (myGeneration === generation) cleanup("Signaling failed. Leave and try again.");
-          });
-        };
-        socket.onerror = () => setStatus("Could not connect to the signaling server.");
-        socket.onclose = () => {
-          if (myGeneration === generation) cleanup("Signaling disconnected. Please join again.");
-        };
-      } catch (error) {
-        console.error("Could not start call:", error);
-        if (myGeneration === generation) cleanup("Could not access camera or microphone, or start signaling.");
+    if (message.action === "participant-joined") {
+  const remoteId = message.id;
+
+  knownParticipants.add(remoteId);
+
+  console.log("Participant joined:", remoteId);
+
+  updateParticipantCount();
+}
+
+    if (message.action === "participant-left") {
+      const remoteId = message.id;
+
+      console.log("Participant left:", remoteId);
+
+      const peerConnection = peerConnections.get(remoteId);
+
+      if (peerConnection) {
+        peerConnection.close();
+        peerConnections.delete(remoteId);
       }
+
+      knownParticipants.delete(remoteId);
+      outgoingOffers.delete(remoteId);
+      pendingOffers.delete(remoteId);
+      pendingIceCandidates.delete(remoteId);
+
+      resetRemoteTile(remoteId);
+      updateParticipantCount();
+    }
+
+    if (message.action === "full") {
+      roomFull = true;
+
+      if (localStream) {
+        localStream.getTracks().forEach(track => track.stop());
+        localStream = null;
+      }
+
+      localTileVideo.srcObject = null;
+      localTileVideo.hidden = true;
+      localPlaceholder.style.display = "";
+
+      spotlightVideo.srcObject = null;
+      spotlightVideo.hidden = true;
+      mainPlaceholder.style.display = "flex";
+
+      joinButton.disabled = false;
+      leaveButton.disabled = true;
+
+      updateParticipantCount();
+
+      statusText.textContent = "The meeting room is full. Try again later.";
+    }
+
+  } catch (error) {
+    console.error("Signaling message handling failed:", error);
+  }
+});
+
+signalingSocket.addEventListener("error", error => {
+  console.error("Signaling connection error:", error);
+});
+
+signalingSocket.addEventListener("close", () => {
+  console.log("Disconnected from signaling server.");
+});
+ 
+// PARTICIPANT SPOTLIGHT
+
+participants.forEach(participant => {
+  participant.addEventListener("click", () => {
+    participants.forEach(tile => {
+      tile.classList.remove("selected");
     });
 
-    leave.addEventListener("click", () => cleanup("You left the call."));
-    window.addEventListener("beforeunload", () => cleanup("Call ended."));
-  </script>
+    participant.classList.add("selected");
+
+    const name = participant.querySelector(".participant-name").textContent;
+    const tileVideo = participant.querySelector("video");
+
+    mainPlaceholder.querySelector(".avatar").textContent =
+      name.charAt(0);
+
+    mainPlaceholder.querySelector(".main-name").textContent = name;
+
+    if (tileVideo && tileVideo.srcObject) {
+      spotlightVideo.srcObject = tileVideo.srcObject;
+      spotlightVideo.hidden = false;
+      spotlightVideo.muted = participant.dataset.id === "local";
+
+      mainPlaceholder.style.display = "none";
+    } else {
+      spotlightVideo.srcObject = null;
+      spotlightVideo.hidden = true;
+
+      mainPlaceholder.style.display = "flex";
+    }
+  });
+});
+
+// CAMERA AND MICROPHONE
+ 
+joinButton.addEventListener("click", async () => {
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: true
+    });
+
+    // Local video tile
+    localTileVideo.srcObject = localStream;
+    localTileVideo.hidden = false;
+    localPlaceholder.style.display = "none";
+
+    // Spotlight
+    spotlightVideo.srcObject = localStream;
+    spotlightVideo.hidden = false;
+    spotlightVideo.muted = true;
+
+    mainPlaceholder.style.display = "none";
+
+    joinButton.disabled = true;
+    leaveButton.disabled = false;
+
+    updateParticipantCount();
+
+    statusText.textContent = "Camera and microphone connected.";
+
+   // Register or re-register with the signaling server
+if (signalingSocket.readyState === WebSocket.OPEN) {
+  knownParticipants.clear();
+
+  signalingSocket.send(JSON.stringify({
+    action: "join"
+  }));
+}
+
+  } catch (error) {
+    console.error("Camera/microphone error:", error);
+
+    statusText.textContent = "Camera or microphone access failed.";
+  }
+});
+
+// LEAVE CALL
+ 
+leaveButton.addEventListener("click", () => {
+    // Notify the signaling server that we are leaving
+  if (signalingSocket.readyState === WebSocket.OPEN) {
+    signalingSocket.send(JSON.stringify({
+      action: "leave"
+    }));
+  }
+  // Close all peer connections
+  peerConnections.forEach(peerConnection => {
+    peerConnection.close();
+  });
+
+  peerConnections.clear();
+  outgoingOffers.clear();
+  pendingOffers.clear();
+  pendingIceCandidates.clear();
+
+  // Reset remote tiles
+  for (const remoteId of remoteTileMap.keys()) {
+    resetRemoteTile(remoteId);
+  }
+
+  // Stop local media
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+    localStream = null;
+  }
+
+  localTileVideo.srcObject = null;
+  localTileVideo.hidden = true;
+
+  localPlaceholder.style.display = "";
+
+  spotlightVideo.srcObject = null;
+  spotlightVideo.hidden = true;
+
+  mainPlaceholder.style.display = "flex";
+
+  joinButton.disabled = false;
+  leaveButton.disabled = true;
+
+  updateParticipantCount();
+
+  statusText.textContent = "You left the call.";
+});
+
+
+// INITIAL STATUS
+console.log("WebRTC peer connection manager initialized.");
+</script>
 </body>
 </html>
