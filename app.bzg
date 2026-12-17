@@ -63,6 +63,7 @@ server.onConnect = function (clientId, path) {
 
     server.send(clientId, stringifyJSON({
         action: "roster",
+        id: clientId,
         participants: roster
     }));
 };
@@ -94,40 +95,41 @@ server.onData = function (message, clientId) {
         }
 
         server.send(clientId, stringifyJSON({
-    action: "roster",
-    participants: roster
-}));
+        action: "roster",
+        id: clientId,
+        participants: roster
+        }));
 
-// Notify existing participants
-var notice = stringifyJSON({
-    action: "participant-joined",
-    id: clientId
-});
-
-for (i = 0; i < 5; i++) {
-    if (participants[i] != -1 && participants[i] != clientId) {
-        server.send(participants[i], notice);
-    }
-}
-
-return;
-    }
-
-    if (senderSlot == -1) {
-        return;
-    }
-
-    // Participant voluntarily leaves
-    if (packet.action == "leave") {
+        // Notify existing participants
         var notice = stringifyJSON({
-            action: "participant-left",
-            id: clientId
+        action: "participant-joined",
+        id: clientId
         });
-
-        var i;
 
         for (i = 0; i < 5; i++) {
             if (participants[i] != -1 && participants[i] != clientId) {
+            server.send(participants[i], notice);
+                }
+            }
+
+            return;
+            }
+
+            if (senderSlot == -1) {
+            return;
+            }
+
+        // Participant voluntarily leaves
+        if (packet.action == "leave") {
+            var notice = stringifyJSON({
+            action: "participant-left",
+            id: clientId
+            });
+
+            var i;
+
+            for (i = 0; i < 5; i++) {
+                if (participants[i] != -1 && participants[i] != clientId) {
                 server.send(participants[i], notice);
             }
         }

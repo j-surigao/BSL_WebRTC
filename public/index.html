@@ -386,9 +386,11 @@
 </section>
 
       <section class="controls">
-        <button class="control-button primary" id="join" type="button">Join call</button>
-        <button class="control-button" id="leave" type="button" disabled>Leave</button>
-      </section>
+  <button class="control-button primary" id="join" type="button">Join call</button>
+  <button class="control-button" id="cameraToggle" type="button" disabled>Camera On</button>
+  <button class="control-button" id="micToggle" type="button" disabled>Mic On</button>
+  <button class="control-button leave" id="leave" type="button" disabled>Leave</button>
+</section>
 
       <p id="status" role="status">Ready to join.</p>
 
@@ -437,12 +439,15 @@ const localPlaceholder = localParticipant.querySelector(".participant-placeholde
 
 const joinButton = document.getElementById("join");
 const leaveButton = document.getElementById("leave");
+const cameraToggle = document.getElementById("cameraToggle");
+const micToggle = document.getElementById("micToggle");
 const statusText = document.getElementById("status");
 
 const participantCount = document.querySelector(".participant-count");
 
 let localStream = null;
 let roomFull = false;
+let myParticipantId = null;
 
 const knownParticipants = new Set();
 const peerConnections = new Map();
@@ -555,7 +560,7 @@ function createPeerConnection(remoteId) {
 
     remoteVideo.srcObject = event.streams[0];
     remoteVideo.hidden = false;
-    remoteVideo.muted = true;
+    remoteVideo.muted = false;
 
     if (remotePlaceholder) {
       remotePlaceholder.style.display = "none";
@@ -689,7 +694,9 @@ async function connectToKnownParticipants() {
   }
 
   for (const remoteId of knownParticipants) {
-    await makeOffer(remoteId);
+    if (Number(myParticipantId) < Number(remoteId)) {
+      await makeOffer(remoteId);
+    }
   }
 
   // Process offers received before joining
@@ -722,6 +729,7 @@ signalingSocket.addEventListener("message", async event => {
     console.log("Signaling message received:", message);
 
     if (message.action === "roster") {
+      myParticipantId = message.id;
       knownParticipants.clear();
 
       message.participants.forEach(id => {
@@ -757,6 +765,9 @@ signalingSocket.addEventListener("message", async event => {
   console.log("Participant joined:", remoteId);
 
   updateParticipantCount();
+  if (localStream) {
+  connectToKnownParticipants();
+}
 }
 
     if (message.action === "participant-left") {
@@ -850,6 +861,32 @@ participants.forEach(participant => {
   });
 });
 
+// CAMERA AND MICROPHONE TOGGLES
+
+cameraToggle.addEventListener("click", () => {
+  if (!localStream) return;
+
+  const videoTrack = localStream.getVideoTracks()[0];
+
+  if (!videoTrack) return;
+
+  videoTrack.enabled = !videoTrack.enabled;
+
+  cameraToggle.textContent = videoTrack.enabled ? "Camera On" : "Camera Off";
+});
+
+micToggle.addEventListener("click", () => {
+  if (!localStream) return;
+
+  const audioTrack = localStream.getAudioTracks()[0];
+
+  if (!audioTrack) return;
+
+  audioTrack.enabled = !audioTrack.enabled;
+
+  micToggle.textContent = audioTrack.enabled ? "Mic On" : "Mic Off";
+});
+
 // CAMERA AND MICROPHONE
  
 joinButton.addEventListener("click", async () => {
@@ -873,6 +910,11 @@ joinButton.addEventListener("click", async () => {
 
     joinButton.disabled = true;
     leaveButton.disabled = false;
+    cameraToggle.disabled = false;
+    micToggle.disabled = false;
+
+    cameraToggle.textContent = "Camera On";
+    micToggle.textContent = "Mic On";
 
     updateParticipantCount();
 
@@ -936,6 +978,11 @@ leaveButton.addEventListener("click", () => {
 
   joinButton.disabled = false;
   leaveButton.disabled = true;
+  cameraToggle.disabled = true;
+  micToggle.disabled = true;
+
+  cameraToggle.textContent = "Camera On";
+micToggle.textContent = "Mic On";
 
   updateParticipantCount();
 
